@@ -1,0 +1,19 @@
+{
+  "fondo": "#0D1315",
+  "texto": "#ECE7EA",
+  "acento": "#7AA0AF",
+  "acento2": "#8BD5CA",
+  "rojo": "#ED8796",
+  "amarillo": "#EED49F",
+  "carpetas": "#8BD5CA",
+
+  "superficie": "#142024",
+  "superficie_inactiva": "#0D1517",
+  "elemento": "#314851",
+  "lanzador": "#3A5560",
+  "borde_claro": "#A6C2CD",
+  "borde_ventana": "#ECE7EA",
+  "borde_ventana_inactiva": "#231F26",
+  "texto_bandeja": "#C8DCE3",
+  "base_explorador": "#2B4752"
+}

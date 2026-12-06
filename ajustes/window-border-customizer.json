@@ -1,0 +1,23 @@
+{
+ "mod": "window-border-customizer",
+ "ajustes": {
+  "context_menu_border.color": "#33{{borde_ventana}}",
+  "context_menu_border.dark_color": "#33{{borde_ventana}}",
+  "context_menu_border.enable_custom_border": 1,
+  "maximized_window_border.color": "#80FFFFFF",
+  "maximized_window_border.dark_color": "#80202020",
+  "maximized_window_border.enable_unfocused": 0,
+  "maximized_window_border.show_custom_border": 0,
+  "maximized_window_border.unfocused_color": "#80C8C8C8",
+  "maximized_window_border.unfocused_dark_color": "#80141414",
+  "normal_window_border.color": "#4D{{borde_ventana}}",
+  "normal_window_border.dark_color": "#4D{{borde_ventana}}",
+  "normal_window_border.enable_custom_border": 1,
+  "normal_window_border.enable_unfocused": 1,
+  "normal_window_border.unfocused_color": "#40{{borde_ventana_inactiva}}",
+  "normal_window_border.unfocused_dark_color": "#40{{borde_ventana_inactiva}}",
+  "tooltip_border.color": "#33{{borde_ventana}}",
+  "tooltip_border.dark_color": "#33{{borde_ventana}}",
+  "tooltip_border.enable_custom_border": 1
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "mod": "icon-resource-redirect",
+ "ajustes": {
+  "allResourceRedirect": 1,
+  "disableThumbnails": 0,
+  "iconTheme": "",
+  "redirectionResourcePaths[0].original": "",
+  "redirectionResourcePaths[0].redirect": "",
+  "themeFolder": ""
+ }
+}

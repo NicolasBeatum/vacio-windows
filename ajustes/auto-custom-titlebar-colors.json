@@ -1,0 +1,26 @@
+{
+ "mod": "auto-custom-titlebar-colors",
+ "ajustes": {
+  "customColours.dark": 1,
+  "customColours.light": 0,
+  "darkMode.activeColour.b": "{{superficie.b}}",
+  "darkMode.activeColour.g": "{{superficie.g}}",
+  "darkMode.activeColour.hex": "{{superficie}}",
+  "darkMode.activeColour.r": "{{superficie.r}}",
+  "darkMode.inactiveColour.b": "{{superficie_inactiva.b}}",
+  "darkMode.inactiveColour.g": "{{superficie_inactiva.g}}",
+  "darkMode.inactiveColour.hex": "{{superficie_inactiva}}",
+  "darkMode.inactiveColour.r": "{{superficie_inactiva.r}}",
+  "darkMode.useHex": 1,
+  "excludeMozilla": 1,
+  "lightMode.activeColour.b": 255,
+  "lightMode.activeColour.g": 255,
+  "lightMode.activeColour.hex": "FFFFFF",
+  "lightMode.activeColour.r": 255,
+  "lightMode.inactiveColour.b": 230,
+  "lightMode.inactiveColour.g": 230,
+  "lightMode.inactiveColour.hex": "E6E6E6",
+  "lightMode.inactiveColour.r": 230,
+  "lightMode.useHex": 0
+ }
+}
