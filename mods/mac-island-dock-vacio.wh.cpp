@@ -2772,6 +2772,15 @@ próprias licenças (acima).
     - pixel: Planeta en pixel art (gira, y brilla con Inicio abierto)
     - planet: Planeta con anillo
     - grid: Cuadricula (el de la isla)
+    - image: Una imagen tuya (la de abajo)
+  - launcherImage: ""
+    $name: Imagen del lanzador
+    $description: Ruta a un PNG, ICO, JPG, BMP o GIF (con "Una imagen tuya" arriba). Puede usar %USERPROFILE%
+  - launcherImageSize: 100
+    $name: Tamano de la imagen del lanzador (% del circulo)
+  - launcherImageCrisp: true
+    $name: Imagen del lanzador nitida (pixel art)
+    $description: Apagado = suavizada (para fotos o iconos normales)
   - launcherSpin: hover
     $name: Cuando gira el planeta pixel
     $description: Quieto no gasta nada; girando redibuja la barra unas 8 veces por segundo
@@ -7357,6 +7366,11 @@ struct VacioSettings {
     D2D1_COLOR_F launcherColor{0.369f, 0.345f, 0.957f, 1.0f};
     std::wstring statsFont;
     bool launcherPlanet = true;
+    // Una imagen propia en el lanzador (launcherIcon "image").
+    bool launcherImage = false;
+    std::wstring launcherImagePath;
+    int launcherImageSize = 100;
+    bool launcherImageCrisp = true;
     bool trayListColor = true;
     bool launcherOpensStart = true;
     bool trayIconsNative = true;
@@ -7468,7 +7482,27 @@ void LoadVacioSettings() {
     }
     g_vacio.launcherCircle = Wh_GetIntSetting(L"vacio.launcherCircle") != 0;
     g_vacio.statsFont = VacioStringSetting(L"vacio.statsFont");
-    g_vacio.launcherPlanet = VacioStringSetting(L"vacio.launcherIcon") != L"grid";
+    g_vacio.launcherImage = VacioStringSetting(L"vacio.launcherIcon") == L"image";
+    g_vacio.launcherPlanet = VacioStringSetting(L"vacio.launcherIcon") != L"grid" &&
+                             !g_vacio.launcherImage;
+    {
+        const std::wstring path = VacioStringSetting(L"vacio.launcherImage");
+        WCHAR expanded[MAX_PATH * 2];
+        const DWORD n = ExpandEnvironmentStringsW(path.c_str(), expanded,
+                                                  ARRAYSIZE(expanded));
+        g_vacio.launcherImagePath =
+            n > 0 && n <= ARRAYSIZE(expanded) ? std::wstring(expanded) : path;
+        // (Sin comillas, por si se pego la ruta con ellas.)
+        auto& p = g_vacio.launcherImagePath;
+        if (p.size() >= 2 && p.front() == L'"' && p.back() == L'"') {
+            p = p.substr(1, p.size() - 2);
+        }
+        // (0 = ajuste que falta en una isla actualizada: el circulo entero.)
+        const int imageSize = Wh_GetIntSetting(L"vacio.launcherImageSize");
+        g_vacio.launcherImageSize = imageSize <= 0 ? 100 : std::clamp(imageSize, 10, 200);
+        g_vacio.launcherImageCrisp =
+            Wh_GetIntSetting(L"vacio.launcherImageCrisp") != 0;
+    }
     g_vacio.launcherPixel = VacioStringSetting(L"vacio.launcherIcon") == L"pixel";
     {
         const std::wstring spin = VacioStringSetting(L"vacio.launcherSpin");
@@ -106930,6 +106964,7 @@ class Island final : public DropTarget::Receiver {
     int VacioPlanetFrameKey(double now);
     bool VacioPlanetTurning() const;
     ID2D1Bitmap* VacioPlanetBitmap(ID2D1RenderTarget* target, int size, int key);
+    ID2D1Bitmap* VacioLauncherImage(ID2D1RenderTarget* target, int size);
     bool ViceFlowDue(double now) const;
     void StepViceFlow(double now);
     void ViceFlowTick();
@@ -106951,6 +106986,13 @@ class Island final : public DropTarget::Receiver {
     winrt::com_ptr<ID2D1RenderTarget> m_vacioPlanetTarget;
     int m_vacioPlanetSize = 0;
     int m_vacioPlanetKey = -1;
+    // La imagen propia del lanzador, para el target, el tamano y la ruta con que se hizo
+    // (si no se pudo leer, no se intenta de nuevo hasta que cambie algo de eso).
+    winrt::com_ptr<ID2D1Bitmap> m_vacioImageBitmap;
+    winrt::com_ptr<ID2D1RenderTarget> m_vacioImageTarget;
+    int m_vacioImageSize = 0;
+    std::wstring m_vacioImagePath;
+    bool m_vacioImageCrisp = true;
     // Its glow's breathing clock (seconds, never faster with the speed).
     double m_viceBreath = 0;
     bool m_viceDrawn = false;
@@ -139561,6 +139603,82 @@ ID2D1Bitmap* Island::VacioPlanetBitmap(ID2D1RenderTarget* target, int size, int 
     return m_vacioPlanetBitmap.get();
 }
 
+// Vacio: la imagen propia del lanzador (launcherImage), escalada a `size` px; el cuadro mas grande
+// del archivo (un ICO trae varios). Null si no se puede leer.
+ID2D1Bitmap* Island::VacioLauncherImage(ID2D1RenderTarget* target, int size) {
+    if (target == m_vacioImageTarget.get() && size == m_vacioImageSize &&
+        g_vacio.launcherImagePath == m_vacioImagePath &&
+        g_vacio.launcherImageCrisp == m_vacioImageCrisp) {
+        return m_vacioImageBitmap.get();
+    }
+    m_vacioImageBitmap = nullptr;
+    m_vacioImageTarget.copy_from(target);
+    m_vacioImageSize = size;
+    m_vacioImagePath = g_vacio.launcherImagePath;
+    m_vacioImageCrisp = g_vacio.launcherImageCrisp;
+    if (m_vacioImagePath.empty() || size < 1) {
+        return nullptr;
+    }
+    if (!m_wic) {
+        CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+                         IID_PPV_ARGS(m_wic.put()));
+        if (!m_wic) {
+            return nullptr;
+        }
+    }
+    winrt::com_ptr<IWICBitmapDecoder> decoder;
+    if (FAILED(m_wic->CreateDecoderFromFilename(
+            m_vacioImagePath.c_str(), nullptr, GENERIC_READ,
+            WICDecodeMetadataCacheOnLoad, decoder.put()))) {
+        Wh_Log(L"Vacio: no se pudo abrir la imagen del lanzador %s",
+               m_vacioImagePath.c_str());
+        return nullptr;
+    }
+    UINT frames = 0;
+    decoder->GetFrameCount(&frames);
+    winrt::com_ptr<IWICBitmapFrameDecode> best;
+    UINT bestWidth = 0;
+    for (UINT i = 0; i < frames; i++) {
+        winrt::com_ptr<IWICBitmapFrameDecode> frame;
+        UINT w = 0, h = 0;
+        if (SUCCEEDED(decoder->GetFrame(i, frame.put())) &&
+            SUCCEEDED(frame->GetSize(&w, &h)) && w > bestWidth) {
+            best = frame;
+            bestWidth = w;
+        }
+    }
+    if (!best) {
+        return nullptr;
+    }
+    // Primero a BGRA premultiplicado (asi el escalado no deja bordes oscuros), despues el tamano.
+    winrt::com_ptr<IWICFormatConverter> converter;
+    if (FAILED(m_wic->CreateFormatConverter(converter.put())) ||
+        FAILED(converter->Initialize(best.get(), GUID_WICPixelFormat32bppPBGRA,
+                                     WICBitmapDitherTypeNone, nullptr, 0,
+                                     WICBitmapPaletteTypeCustom))) {
+        return nullptr;
+    }
+    UINT w = 0, h = 0;
+    converter->GetSize(&w, &h);
+    if (!w || !h) {
+        return nullptr;
+    }
+    // (Cabe en el cuadrado sin deformarse.)
+    const float fit = (float)size / (float)std::max(w, h);
+    const UINT sw = std::max(1u, (UINT)std::lround(w * fit));
+    const UINT sh = std::max(1u, (UINT)std::lround(h * fit));
+    winrt::com_ptr<IWICBitmapScaler> scaler;
+    if (FAILED(m_wic->CreateBitmapScaler(scaler.put())) ||
+        FAILED(scaler->Initialize(converter.get(), sw, sh,
+                                  m_vacioImageCrisp
+                                      ? WICBitmapInterpolationModeNearestNeighbor
+                                      : WICBitmapInterpolationModeFant))) {
+        return nullptr;
+    }
+    m_vacioImageBitmap = WicToD2DBitmap(target, m_wic.get(), scaler.get());
+    return m_vacioImageBitmap.get();
+}
+
 // The Vice theme's neon flowing (islandViceFlow): its own timer, like the
 // pet's, only while it's seen moving: the theme shown, the island seen and
 // not away, its last frame with the neon (not only the minimized line),
@@ -149272,7 +149390,7 @@ void Island::Render(bool force) {
                          : 0.95f) *
                     contentOpacity * glyphOpacity));
             if (slot.item == IslandItem::Launcher && slot.font == 1 &&
-                g_vacio.launcherCircle) {
+                (g_vacio.launcherCircle || g_vacio.launcherImage)) {
                 const float glyphAlpha = brush->GetColor().a;
                 const float launcherRadius =
                     std::min(slot.rect.right - slot.rect.left,
@@ -149288,13 +149406,34 @@ void Island::Render(bool force) {
                 }
                 circle.a *= contentOpacity * glyphOpacity;
                 brush->SetColor(circle);
-                target->FillEllipse(
-                    {{(slot.rect.left + slot.rect.right) / 2,
-                      (slot.rect.top + slot.rect.bottom) / 2},
-                     launcherRadius, launcherRadius},
-                    brush.get());
+                if (g_vacio.launcherCircle) {
+                    target->FillEllipse(
+                        {{(slot.rect.left + slot.rect.right) / 2,
+                          (slot.rect.top + slot.rect.bottom) / 2},
+                         launcherRadius, launcherRadius},
+                        brush.get());
+                }
                 brush->SetColor(D2D1::ColorF(1, 1, 1, glyphAlpha));
-                if (g_vacio.launcherPixel) {
+                if (g_vacio.launcherImage) {
+                    // Vacio: la imagen propia, centrada (si no se pudo leer, la cuadricula).
+                    const int imageSize = std::max(
+                        4, (int)std::lround(launcherRadius * 2 *
+                                            g_vacio.launcherImageSize / 100.0f));
+                    if (ID2D1Bitmap* image = VacioLauncherImage(target, imageSize)) {
+                        const D2D1_SIZE_F is = image->GetSize();
+                        const float left = std::round(
+                            (slot.rect.left + slot.rect.right - is.width) / 2);
+                        const float top = std::round(
+                            (slot.rect.top + slot.rect.bottom - is.height) / 2);
+                        target->DrawBitmap(
+                            image, D2D1::RectF(left, top, left + is.width, top + is.height),
+                            glyphAlpha,
+                            g_vacio.launcherImageCrisp
+                                ? D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR
+                                : D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                        brush->SetColor(D2D1::ColorF(1, 1, 1, 0));
+                    }
+                } else if (g_vacio.launcherPixel) {
                     // El planeta pixel (VacioPlanetPixels), pixel a pixel sobre el circulo.
                     const int spriteSize =
                         std::max(8, (int)std::lround(launcherRadius * 2));

@@ -22,7 +22,7 @@ MODS = [
     'icon-resource-redirect',
 ]
 # Ajustes que dependen del PC (los pone instalar.ps1 o no aplican a otro).
-OMITIR = {'themePaths[0]', 'vacio.winTOpens'}
+OMITIR = {'themePaths[0]', 'vacio.winTOpens', 'vacio.launcherImage'}
 # Si dos nombres tienen el mismo color, gana el que esta primero.
 PREFERENCIA = ['borde_ventana', 'borde_ventana_inactiva', 'superficie', 'superficie_inactiva', 'elemento',
                'lanzador', 'borde_claro', 'texto_bandeja', 'base_explorador', 'fondo', 'acento', 'acento2',
@@ -63,6 +63,9 @@ def main():
             i += 1
             if n not in OMITIR:
                 vals[n] = (v, t)
+        # La imagen propia del lanzador la pone cada uno con su lanzador.png (ver README).
+        if vals.get('vacio.launcherIcon', ('',))[0] == 'image':
+            vals['vacio.launcherIcon'] = ('pixel', winreg.REG_SZ)
         out = {}
         for n in sorted(vals):
             v, t = vals[n]

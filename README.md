@@ -111,6 +111,31 @@ Para **probar otros colores rápido**, sin rehacer las carpetas:
 .\instalar.ps1 iconos    # solo las carpetas
 ```
 
+## El icono del lanzador
+
+El botón de arriba a la izquierda abre el menú Inicio. Su icono puede ser:
+
+| Opción | Cómo se ve |
+|---|---|
+| `pixel` (por defecto) | Planeta en pixel art. Gira al pasar el mouse y brilla con Inicio abierto |
+| `planet` | Planeta con anillo, de líneas |
+| `grid` | Cuadrícula, el de la isla original |
+| `image` | **Una imagen tuya** |
+
+**Para usar tu propia imagen:**
+
+1. Pon un archivo llamado `lanzador.png` en la carpeta del repo, junto a `colores.json`. También sirve `.ico`, `.jpg`, `.bmp` o `.gif`.
+2. Corre `.\instalar.ps1 colores`.
+
+El instalador copia la imagen a `C:\ProgramData\Vacio` y deja la isla usándola.
+
+- **Funciona mejor** un PNG cuadrado con fondo transparente. Para pixel art, basta un tamaño chico como 32×32 o 64×64.
+- **Ajustes:** en Windhawk, en la configuración de la isla, puedes cambiar:
+  - el tamaño (% del círculo);
+  - si se escala nítida (para pixel art) o suavizada (para fotos);
+  - si va dentro del círculo de color (*Lanzador en un círculo de color*) o sola.
+- **Para volver a una de las otras opciones:** borra tu `lanzador.png` y cambia *Icono del lanzador* en Windhawk.
+
 ## Ajustar el resto
 
 La posición de cada cosa de la isla, el tamaño, la animación del planeta, el módulo de red, el dock y lo demás se cambian en Windhawk: abre el mod y entra en **Configuración**. Si después vuelves a correr `instalar.ps1`, esos ajustes vuelven a los del repo. Para quedarte con los tuyos, usa `.\instalar.ps1 iconos`.

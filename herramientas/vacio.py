@@ -130,6 +130,7 @@ def colores(pal):
                 winreg.SetValueEx(k, 'ExcludeCustom', 0, winreg.REG_SZ, 'windhawk.exe')
         tocar_mod(mod)
         say(f'ok  {mod} ({len(datos["ajustes"])} ajustes)')
+    lanzador()
     # Que Windhawk no muestre su ventanita de "procesos" a los 2 s (salia jugando).
     try:
         with hklm(rf'{WINDHAWK}\Settings', True) as k:
@@ -138,6 +139,28 @@ def colores(pal):
         pass
     for mod in faltan:
         say(f'FALTA el mod {mod} (instalalo en Windhawk y vuelve a correr esto)')
+
+
+def lanzador():
+    """Si hay un lanzador.png (o .ico, .jpg, .bmp, .gif) junto a colores.json, la isla lo usa de icono."""
+    mod = 'local@mac-island-dock-fork'
+    imagen = next((os.path.join(RAIZ, 'lanzador' + e) for e in ('.png', '.ico', '.jpg', '.jpeg', '.bmp', '.gif')
+                   if os.path.exists(os.path.join(RAIZ, 'lanzador' + e))), None)
+    if not imagen or not mod_instalado(mod):
+        return
+    os.makedirs(DATOS, exist_ok=True)
+    destino = os.path.join(DATOS, 'lanzador' + os.path.splitext(imagen)[1].lower())
+    shutil.copyfile(imagen, destino)
+    with hklm(rf'{WINDHAWK}\Engine\Mods\{mod}\Settings', True) as k:
+        winreg.SetValueEx(k, 'vacio.launcherIcon', 0, winreg.REG_SZ, 'image')
+        winreg.SetValueEx(k, 'vacio.launcherImage', 0, winreg.REG_SZ, destino)
+        for n, v in (('vacio.launcherImageSize', 100), ('vacio.launcherImageCrisp', 1)):
+            try:
+                winreg.QueryValueEx(k, n)
+            except OSError:  # (ajuste nuevo: si ya existe, se respeta el que eligio en Windhawk)
+                winreg.SetValueEx(k, n, 0, winreg.REG_DWORD, v)
+    tocar_mod(mod)
+    say(f'ok  icono del lanzador: {os.path.basename(imagen)}')
 
 
 def main():
