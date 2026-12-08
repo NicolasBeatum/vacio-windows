@@ -63,6 +63,8 @@
   "vacio.launcherCircle": 1,
   "vacio.launcherColor": "#{{lanzador}}",
   "vacio.launcherIcon": "pixel",
+  "vacio.launcherImageCrisp": 1,
+  "vacio.launcherImageSize": 100,
   "vacio.launcherOpensStart": 1,
   "vacio.launcherSpin": "hover",
   "vacio.launcherStartGlow": 1,

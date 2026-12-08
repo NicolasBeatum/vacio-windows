@@ -1,9 +1,11 @@
 {
  "mod": "windows-11-start-menu-styler",
  "ajustes": {
-  "controlStyles[0].styles[0]": "VerticalAlignment=Top",
+  "controlStyles[0].styles[0]": "VerticalAlignment=Bottom",
   "controlStyles[0].styles[1]": "HorizontalAlignment=Left",
-  "controlStyles[0].styles[2]": "Margin=-6,-6,0,0",
+  "controlStyles[0].styles[2]": "Margin=-6,0,0,-6",
+  "controlStyles[0].styles[3]": "RenderTransform:=<ScaleTransform ScaleY=\"-1\"/>",
+  "controlStyles[0].styles[4]": "RenderTransformOrigin=0.5,0.5",
   "controlStyles[0].target": "Grid#FrameRoot",
   "controlStyles[1].styles[0]": "Background=#33{{elemento}}",
   "controlStyles[1].styles[1]": "BorderBrush=#55{{acento}}",
@@ -32,6 +34,9 @@
   "controlStyles[7].target": "StartMenu.CategoryControl > * > TextBlock",
   "controlStyles[8].styles[0]": "Text=Recomendaciones",
   "controlStyles[8].target": "Button#ShowMoreSuggestionsButton > Grid > ContentPresenter > StackPanel > TextBlock",
+  "controlStyles[9].styles[0]": "RenderTransform:=<ScaleTransform ScaleY=\"-1\"/>",
+  "controlStyles[9].styles[1]": "RenderTransformOrigin=0.5,0.5",
+  "controlStyles[9].target": "StartMenu.StartBlendedFlexFrame",
   "disableNewStartMenuLayout": "",
   "styleConstants[0]": "",
   "theme": "NoRecommendedSection",

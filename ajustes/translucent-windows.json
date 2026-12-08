@@ -11,6 +11,26 @@
   "RuledPrograms[0].BackgroundEffects.type": "none",
   "RuledPrograms[0].RenderingMod.AccentColorControls": 0,
   "RuledPrograms[0].RenderingMod.ThemeBackground": 0,
-  "RuledPrograms[0].target": "Notepad.exe"
+  "RuledPrograms[0].target": "Notepad.exe",
+  "RuledPrograms[1].BackgroundEffects.AccentBlurBehind": "3A232323",
+  "RuledPrograms[1].BackgroundEffects.type": "none",
+  "RuledPrograms[1].RenderingMod.AccentColorControls": 0,
+  "RuledPrograms[1].RenderingMod.ThemeBackground": 0,
+  "RuledPrograms[1].target": "brave.exe",
+  "RuledPrograms[2].BackgroundEffects.AccentBlurBehind": "3A232323",
+  "RuledPrograms[2].BackgroundEffects.type": "none",
+  "RuledPrograms[2].RenderingMod.AccentColorControls": 0,
+  "RuledPrograms[2].RenderingMod.ThemeBackground": 0,
+  "RuledPrograms[2].target": "chrome.exe",
+  "RuledPrograms[3].BackgroundEffects.AccentBlurBehind": "3A232323",
+  "RuledPrograms[3].BackgroundEffects.type": "none",
+  "RuledPrograms[3].RenderingMod.AccentColorControls": 0,
+  "RuledPrograms[3].RenderingMod.ThemeBackground": 0,
+  "RuledPrograms[3].target": "msedge.exe",
+  "RuledPrograms[4].BackgroundEffects.AccentBlurBehind": "3A232323",
+  "RuledPrograms[4].BackgroundEffects.type": "none",
+  "RuledPrograms[4].RenderingMod.AccentColorControls": 0,
+  "RuledPrograms[4].RenderingMod.ThemeBackground": 0,
+  "RuledPrograms[4].target": "firefox.exe"
  }
 }

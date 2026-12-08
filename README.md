@@ -140,6 +140,21 @@ El instalador copia la imagen a `C:\ProgramData\Vacio` y deja la isla usándola.
 
 La posición de cada cosa de la isla, el tamaño, la animación del planeta, el módulo de red, el dock y lo demás se cambian en Windhawk: abre el mod y entra en **Configuración**. Si después vuelves a correr `instalar.ps1`, esos ajustes vuelven a los del repo. Para quedarte con los tuyos, usa `.\instalar.ps1 iconos`.
 
+## Perfiles de configuración
+
+Guarda cómo tienes todo en un perfil, para cambiar de look o recuperarlo si algo se borra. Un perfil incluye:
+- los ajustes de cada mod de Windhawk: la isla con sus cosméticos `vacio.*`, el dock, Inicio, los puntitos y los bordes;
+- lo que la isla guarda por su cuenta: orden, tema, fuentes e iconos fijados en la bandeja.
+
+```powershell
+.\perfil.ps1 guardar "mi look"   # guarda todo como está ahora
+.\perfil.ps1 cargar "mi look"    # lo vuelve a poner (pide administrador)
+.\perfil.ps1 lista               # muestra los perfiles
+```
+
+- Los perfiles quedan en `perfiles\` y no se suben a GitHub, porque tienen rutas de tu PC.
+- La isla tiene su propio botón **Restablecer** (con doble clic). Ese botón borra los ajustes de la isla, pero un perfil los devuelve.
+
 ## Volver atrás
 
 - **Mods:** desactívalos o desinstálalos en Windhawk.

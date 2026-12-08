@@ -2997,6 +2997,267 @@ próprias licenças (acima).
 #include <winrt/Windows.UI.Xaml.Shapes.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.h>
+
+////////////////////////////////////////////////////////////////////////////////
+// Vacio: los ajustes de Windhawk dentro de los perfiles de la isla.
+// Cada lectura de un ajuste pasa por aqui (las macros de abajo): se anota su valor (para guardarlo
+// en un perfil) y, si un perfil puesto trae otro, se usa ese. Cada valor de un perfil recuerda el
+// de Windhawk cuando se puso ("base"): si en Windhawk ya es otro, lo cambiaste ahi y gana Windhawk.
+#include <map>
+#include <unordered_set>
+
+struct VacioWhOverride {
+    bool text = false;
+    std::wstring base;
+    std::wstring value;
+};
+SRWLOCK g_vacioWhLock = SRWLOCK_INIT;
+std::map<std::wstring, VacioWhOverride> g_vacioWhOverrides;
+bool g_vacioWhOverridesRead = false;
+// Lo leido (con el perfil encima), para guardarlo en un perfil: nombre -> (texto?, valor).
+std::map<std::wstring, std::pair<bool, std::wstring>> g_vacioWhSeen;
+std::unordered_set<PCWSTR> g_vacioWhOwnStrings;
+constexpr WCHAR kVacioWhRecord = 0x1E;  // (entre valores: el guardado puede perder los saltos de linea)
+constexpr WCHAR kVacioWhField = 0x1F;
+
+std::wstring VacioWhEscape(const std::wstring& s) {
+    std::wstring out;
+    for (WCHAR c : s) {
+        out += c == L'\\' ? L"\\\\" : c == L'\n' ? L"\\n" : c == L'\t' ? L"\\t" : std::wstring(1, c);
+    }
+    return out;
+}
+
+std::wstring VacioWhUnescape(std::wstring_view s) {
+    std::wstring out;
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] == L'\\' && i + 1 < s.size()) {
+            i++;
+            out += s[i] == L'n' ? L'\n' : s[i] == L't' ? L'\t' : s[i];
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
+// Lo que Windhawk tiene (sin perfil encima). Antes de los #define de abajo.
+int VacioWhRealInt(const std::wstring& name) {
+    return Wh_GetIntSetting(L"%s", name.c_str());
+}
+std::wstring VacioWhRealString(const std::wstring& name) {
+    PCWSTR r = Wh_GetStringSetting(L"%s", name.c_str());
+    std::wstring s = r ? r : L"";
+    if (r) {
+        Wh_FreeStringSetting(r);
+    }
+    return s;
+}
+
+std::vector<std::wstring> VacioWhSplit(std::wstring_view s, WCHAR sep) {
+    std::vector<std::wstring> parts;
+    size_t start = 0;
+    for (;;) {
+        const size_t end = s.find(sep, start);
+        parts.emplace_back(s.substr(start, end == std::wstring_view::npos ? std::wstring_view::npos
+                                                                           : end - start));
+        if (end == std::wstring_view::npos) {
+            return parts;
+        }
+        start = end + 1;
+    }
+}
+
+// (Con el candado tomado.)
+void VacioWhReadOverrides() {
+    if (g_vacioWhOverridesRead) {
+        return;
+    }
+    g_vacioWhOverridesRead = true;
+    g_vacioWhOverrides.clear();
+    std::vector<WCHAR> buffer(256 * 1024);
+    Wh_GetStringValue(L"vacioWhOverrides", buffer.data(), (int)buffer.size());
+    for (const auto& record : VacioWhSplit(buffer.data(), kVacioWhRecord)) {
+        const auto f = VacioWhSplit(record, kVacioWhField);
+        if (f.size() == 4 && !f[1].empty()) {
+            g_vacioWhOverrides[f[1]] = {f[0] == L"s", f[2], f[3]};
+        }
+    }
+}
+
+void VacioWhWriteOverrides() {
+    std::wstring value;
+    for (const auto& [name, o] : g_vacioWhOverrides) {
+        if (!value.empty()) {
+            value += kVacioWhRecord;
+        }
+        value += std::wstring(o.text ? L"s" : L"i") + kVacioWhField + name + kVacioWhField +
+                 o.base + kVacioWhField + o.value;
+    }
+    Wh_SetStringValue(L"vacioWhOverrides", value.c_str());
+}
+
+// Antes de leer todos los ajustes otra vez (LoadSettings): el perfil puesto se vuelve a leer.
+void VacioWhForget() {
+    AcquireSRWLockExclusive(&g_vacioWhLock);
+    g_vacioWhOverridesRead = false;
+    ReleaseSRWLockExclusive(&g_vacioWhLock);
+}
+
+std::wstring VacioWhName(PCWSTR format, va_list args) {
+    WCHAR name[256];
+    if (_vsnwprintf_s(name, ARRAYSIZE(name), _TRUNCATE, format, args) < 0) {
+        return format;
+    }
+    return name;
+}
+
+// El valor que gana para `name` (el de Windhawk es `real`); con el candado tomado.
+std::wstring VacioWhEffective(const std::wstring& name, bool isText, const std::wstring& real,
+                              bool* fromProfile) {
+    VacioWhReadOverrides();
+    *fromProfile = false;
+    std::wstring effective = real;
+    if (const auto it = g_vacioWhOverrides.find(name);
+        it != g_vacioWhOverrides.end() && it->second.text == isText) {
+        if (it->second.base == real) {
+            effective = it->second.value;
+            *fromProfile = true;
+        } else {
+            // Cambiado en Windhawk despues de poner el perfil: gana Windhawk.
+            g_vacioWhOverrides.erase(it);
+            VacioWhWriteOverrides();
+        }
+    }
+    g_vacioWhSeen[name] = {isText, effective};
+    return effective;
+}
+
+int VacioGetIntSetting(PCWSTR format, ...) {
+    va_list args;
+    va_start(args, format);
+    const std::wstring name = VacioWhName(format, args);
+    va_end(args);
+    const int real = Wh_GetIntSetting(L"%s", name.c_str());
+    AcquireSRWLockExclusive(&g_vacioWhLock);
+    bool fromProfile;
+    const std::wstring effective =
+        VacioWhEffective(name, false, std::to_wstring(real), &fromProfile);
+    ReleaseSRWLockExclusive(&g_vacioWhLock);
+    return fromProfile ? _wtoi(effective.c_str()) : real;
+}
+
+PCWSTR VacioGetStringSetting(PCWSTR format, ...) {
+    va_list args;
+    va_start(args, format);
+    const std::wstring name = VacioWhName(format, args);
+    va_end(args);
+    PCWSTR real = Wh_GetStringSetting(L"%s", name.c_str());
+    AcquireSRWLockExclusive(&g_vacioWhLock);
+    bool fromProfile;
+    const std::wstring effective = VacioWhEffective(name, true, real ? real : L"", &fromProfile);
+    PCWSTR result = real;
+    if (fromProfile) {
+        if (real) {
+            Wh_FreeStringSetting(real);
+        }
+        result = _wcsdup(effective.c_str());
+        g_vacioWhOwnStrings.insert(result);
+    }
+    ReleaseSRWLockExclusive(&g_vacioWhLock);
+    return result;
+}
+
+void VacioFreeStringSetting(PCWSTR string) {
+    AcquireSRWLockExclusive(&g_vacioWhLock);
+    const bool own = g_vacioWhOwnStrings.erase(string) != 0;
+    ReleaseSRWLockExclusive(&g_vacioWhLock);
+    if (own) {
+        free((void*)string);
+    } else {
+        Wh_FreeStringSetting(string);
+    }
+}
+
+#define Wh_GetIntSetting VacioGetIntSetting
+#define Wh_GetStringSetting VacioGetStringSetting
+#define Wh_FreeStringSetting VacioFreeStringSetting
+
+// Para un perfil: los ajustes de Windhawk como lineas "w" (numero) o "W" (texto), nombre=valor.
+std::wstring VacioCaptureWh() {
+    std::wstring data;
+    AcquireSRWLockExclusive(&g_vacioWhLock);
+    for (const auto& [name, v] : g_vacioWhSeen) {
+        data += std::wstring(v.first ? L"W" : L"w") + name + L"=" + VacioWhEscape(v.second) + L"\n";
+    }
+    ReleaseSRWLockExclusive(&g_vacioWhLock);
+    return data;
+}
+
+// Las lineas w/W de un perfil (nombre -> linea).
+std::map<std::wstring, std::wstring> VacioWhLines(const std::wstring& profile) {
+    std::map<std::wstring, std::wstring> lines;
+    for (const auto& line : VacioWhSplit(profile, L'\n')) {
+        const size_t eq = line.find(L'=');
+        if (line.size() > 1 && (line[0] == L'w' || line[0] == L'W') && eq != std::wstring::npos) {
+            lines[line.substr(1, eq - 1)] = line;
+        }
+    }
+    return lines;
+}
+
+// Pone los ajustes de Windhawk de un perfil encima de los de Windhawk (o ninguno, si el perfil
+// es de antes y no trae). Devuelve si algo cambio.
+bool VacioApplyWh(const std::wstring& profile) {
+    std::map<std::wstring, VacioWhOverride> next;
+    for (const auto& [name, line] : VacioWhLines(profile)) {
+        const bool isText = line[0] == L'W';
+        const std::wstring value = VacioWhUnescape(std::wstring_view(line).substr(line.find(L'=') + 1));
+        next[name] = {isText, L"", value};
+    }
+    // La base de cada uno: lo que Windhawk tiene ahora (sin perfil encima).
+    for (auto& [name, o] : next) {
+        if (o.text) {
+            o.base = VacioWhRealString(name);
+        } else {
+            o.base = std::to_wstring(VacioWhRealInt(name));
+        }
+    }
+    AcquireSRWLockExclusive(&g_vacioWhLock);
+    VacioWhReadOverrides();
+    bool changed = next.size() != g_vacioWhOverrides.size();
+    if (!changed) {
+        for (const auto& [name, o] : next) {
+            const auto it = g_vacioWhOverrides.find(name);
+            if (it == g_vacioWhOverrides.end() || it->second.value != o.value ||
+                it->second.base != o.base || it->second.text != o.text) {
+                changed = true;
+                break;
+            }
+        }
+    }
+    // (Un ajuste igual al de Windhawk no hace falta guardarlo encima.)
+    g_vacioWhOverrides.clear();
+    for (auto& [name, o] : next) {
+        if (o.value != o.base) {
+            g_vacioWhOverrides[name] = o;
+        }
+    }
+    VacioWhWriteOverrides();
+    ReleaseSRWLockExclusive(&g_vacioWhLock);
+    return changed;
+}
+
+// El dock (en el Explorador) vuelve a leer sus ajustes cuando se pone un perfil.
+UINT VacioWhReloadMessage() {
+    static const UINT message = RegisterWindowMessage(L"WindhawkMacIslandDock_VacioReload");
+    return message;
+}
+void ExplorerModSettingsChanged();
+DWORD WINAPI VacioWhReloadThread(LPVOID) {
+    ExplorerModSettingsChanged();
+    return 0;
+}
 #undef WINRT_LEAN_AND_MEAN
 
 // The last lines the island's process logged (with their time), kept for
@@ -13623,6 +13884,16 @@ LRESULT CALLBACK TaskbarSubclassProc(HWND hWnd,
     }
     if (uMsg == g_requestTrayIconsMessage && g_requestTrayIconsMessage) {
         RequestTrayIcons();
+        return 0;
+    }
+    // Vacio: un perfil puesto en la isla: el dock vuelve a leer sus ajustes (en otro hilo, como
+    // cuando Windhawk avisa un cambio).
+    if (uMsg == VacioWhReloadMessage() && VacioWhReloadMessage()) {
+        if (!g_unloading) {
+            if (HANDLE thread = CreateThread(nullptr, 0, VacioWhReloadThread, nullptr, 0, nullptr)) {
+                CloseHandle(thread);
+            }
+        }
         return 0;
     }
     if (uMsg == g_sendToIslandMessage && g_sendToIslandMessage) {
@@ -134120,6 +134391,8 @@ std::wstring CaptureProfile(
         data += L"s" + std::wstring(text.name) + L"=" +
                 EscapeProfileText(kept) + L"\n";
     }
+    // Vacio: y los ajustes de Windhawk.
+    data += VacioCaptureWh();
     return data;
 }
 
@@ -134352,6 +134625,10 @@ bool ProfileChanged(int id) {
             return true;
         }
     }
+    // Vacio: los ajustes de Windhawk (un perfil de antes, sin ellos, los toma).
+    if (VacioWhLines(value) != VacioWhLines(CaptureProfile())) {
+        return true;
+    }
     return false;
 }
 
@@ -134441,6 +134718,15 @@ bool LoadProfileSettings(int id) {
     std::unordered_map<std::wstring, int> numbers;
     std::unordered_map<std::wstring, std::wstring> texts;
     ParseProfileLines(value.data(), &numbers, &texts);
+    // Vacio: los ajustes de Windhawk del perfil.
+    if (VacioApplyWh(value)) {
+        if (const HWND island = g_islandWnd) {
+            PostMessage(island, WM_APP_RELOAD_SETTINGS, 0, 0);
+        }
+        if (const HWND taskbar = FindWindow(L"Shell_TrayWnd", nullptr)) {
+            PostMessage(taskbar, VacioWhReloadMessage(), 0, 0);
+        }
+    }
     return ApplyProfileSettings(numbers, texts);
 }
 
@@ -162229,6 +162515,7 @@ void VacioApplyNetwork() {
 }
 
 void LoadSettings() {
+    VacioWhForget();
     LoadVacioSettings();
     // The island's own options kept in g_settings (see kPrefFields): first,
     // the Vice theme's colors before the theme made with them.
