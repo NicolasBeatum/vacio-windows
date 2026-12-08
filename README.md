@@ -5,7 +5,7 @@ Una personalización de Windows 11 al estilo de un escritorio Linux:
 - un dock abajo;
 - puntitos de colores en vez de los botones de ventana;
 - barras de título y bordes a juego;
-- menú Inicio con blur y fuente pixel;
+- menú Inicio con blur y fuente pixel, arriba a la izquierda y que baja desde arriba;
 - carpetas en tu color, incluidas las que muestran fotos, las comprimidas y el icono del Explorador.
 
 **Todo sale de un archivo de colores**: cambias `colores.json`, o lo sacas de tu fondo de pantalla, corres un comando y listo.
